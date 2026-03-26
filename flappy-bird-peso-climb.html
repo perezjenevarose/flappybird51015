@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flappy Bird Peso Climb</title>
+  <style>
+    :root {
+      --sky-top: #8fd3ff;
+      --sky-bottom: #fff4bb;
+      --panel: rgba(255, 255, 255, 0.86);
+      --ink: #17324d;
+      --gold-1: #ffd54a;
+      --gold-2: #ffab1f;
+      --grass: #67b85f;
+      --danger: #ff5b61;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      overflow: hidden;
+      font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(255, 255, 255, 0.88), transparent 28%),
+        radial-gradient(circle at bottom right, rgba(255, 231, 163, 0.7), transparent 24%),
+        linear-gradient(180deg, var(--sky-top), var(--sky-bottom));
+    }
+
+    .game-shell {
+      width: min(960px, 100%);
+      display: grid;
+      gap: 16px;
+      justify-items: center;
+    }
+
+    .title {
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2.2rem, 6vw, 4.3rem);
+      line-height: 1;
+      letter-spacing: 0.03em;
+    }
+
+    .subtitle {
+      margin: 10px 0 0;
+      font-size: clamp(1rem, 2.3vw, 1.4rem);
+      font-weight: 800;
+    }
+
+    .hud {
+      width: min(920px, 100%);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    .pill {
+      min-width: 180px;
+      padding: 14px 18px;
+      border-radius: 999px;
+      background: var(--panel);
+      box-shadow: 0 12px 24px rgba(23, 50, 77, 0.12);
+      text-align: center;
+      font-weight: 900;
+    }
+
+    .stage {
+      position: relative;
+      width: min(920px, 100%);
+      height: min(78vh, 760px);
+      border-radius: 34px;
+      overflow: hidden;
+      box-shadow: 0 24px 50px rgba(23, 50, 77, 0.18);
+      background:
+        radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.8), transparent 20%),
+        radial-gradient(circle at 82% 22%, rgba(255, 255, 255, 0.52), transparent 18%),
+        linear-gradient(180deg, #8fd4ff 0%, #b8ebff 54%, #f8f0bb 100%);
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+
+    .cloud {
+      position: absolute;
+      width: 120px;
+      height: 36px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 8px 22px rgba(23, 50, 77, 0.08);
+    }
+
+    .cloud::before,
+    .cloud::after {
+      content: "";
+      position: absolute;
+      border-radius: 50%;
+      background: inherit;
+    }
+
+    .cloud::before {
+      width: 44px;
+      height: 44px;
+      left: 12px;
+      top: -18px;
+    }
+
+    .cloud::after {
+      width: 56px;
+      height: 56px;
+      right: 14px;
+      top: -24px;
+    }
+
+    .bird {
+      position: absolute;
+      width: 70px;
+      height: 56px;
+      left: 50%;
+      top: 68%;
+      transform: translate(-50%, -50%);
+      z-index: 4;
+      filter: drop-shadow(0 10px 12px rgba(23, 50, 77, 0.18));
+    }
+
+    .bird-body {
+      position: absolute;
+      inset: 8px 0 0;
+      border-radius: 55% 45% 50% 50%;
+      background: linear-gradient(135deg, #ffec78, #ffab2f);
+    }
+
+    .bird-wing {
+      position: absolute;
+      width: 34px;
+      height: 26px;
+      left: 16px;
+      top: 22px;
+      border-radius: 65% 35% 55% 45%;
+      background: linear-gradient(135deg, #ff9740, #ff6535);
+      transform-origin: 10px 10px;
+      animation: flap 0.34s infinite alternate ease-in-out;
+    }
+
+    .bird-eye {
+      position: absolute;
+      width: 11px;
+      height: 11px;
+      right: 14px;
+      top: 17px;
+      border-radius: 50%;
+      background: #17324d;
+      box-shadow: -3px -2px 0 1px rgba(255, 255, 255, 0.9);
+    }
+
+    .bird-beak {
+      position: absolute;
+      right: -8px;
+      top: 24px;
+      width: 18px;
+      height: 12px;
+      clip-path: polygon(0 0, 100% 50%, 0 100%);
+      background: #ff7d2b;
+    }
+
+    .bird-tail {
+      position: absolute;
+      left: -6px;
+      top: 26px;
+      width: 18px;
+      height: 18px;
+      clip-path: polygon(100% 0, 100% 100%, 0 50%);
+      background: #f26a2f;
+    }
+
+    .coin,
+    .pipe,
+    .pipe-part,
+    .coin-gallery {
+      position: absolute;
+    }
+
+    .coin {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background:
+        radial-gradient(circle at 32% 30%, rgba(255,255,255,0.95), transparent 24%),
+        linear-gradient(135deg, var(--gold-1), var(--gold-2));
+      border: 4px solid rgba(255, 245, 187, 0.95);
+      box-shadow: 0 10px 16px rgba(201, 123, 0, 0.26);
+      display: grid;
+      place-items: center;
+      color: #8b4f00;
+      font-size: 1rem;
+      font-weight: 900;
+      z-index: 4;
+    }
+
+    .coin::after {
+      content: "5";
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: rgba(255, 247, 202, 0.76);
+    }
+
+    .pipe {
+      width: 92px;
+      z-index: 3;
+    }
+
+    .pipe-part {
+      left: 0;
+      width: 100%;
+      background: linear-gradient(90deg, #3fc46e, #16924b 35%, #47cf78);
+      border: 4px solid rgba(255, 255, 255, 0.26);
+      box-shadow: inset 0 0 0 2px rgba(19, 72, 47, 0.15);
+    }
+
+    .pipe-part.top {
+      top: 0;
+      border-radius: 0 0 18px 18px;
+    }
+
+    .pipe-part.bottom {
+      bottom: 0;
+      border-radius: 18px 18px 0 0;
+    }
+
+    .pipe-cap {
+      position: absolute;
+      left: -8px;
+      width: calc(100% + 16px);
+      height: 20px;
+      border-radius: 10px;
+      background: linear-gradient(90deg, #63dc8d, #1aa454 40%, #67e092);
+      box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.12);
+    }
+
+    .pipe-part.top .pipe-cap {
+      bottom: 0;
+    }
+
+    .pipe-part.bottom .pipe-cap {
+      top: 0;
+    }
+
+    .ground {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 54px;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.24), transparent 30%),
+        linear-gradient(180deg, #79cf6a, #54ae49);
+      box-shadow: inset 0 8px 0 rgba(255,255,255,0.2);
+      z-index: 2;
+    }
+
+    .ground::before {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      height: 18px;
+      background: linear-gradient(180deg, #c99853, #aa7636);
+    }
+
+    .message .summary {
+      margin-top: 14px;
+      font-size: 1rem;
+      font-weight: 900;
+      color: #36506a;
+    }
+
+    .coin-gallery {
+      position: static;
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(42px, 1fr));
+      gap: 10px;
+      max-width: 100%;
+    }
+
+    .coin-gallery .mini-coin {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      margin: 0 auto;
+      background:
+        radial-gradient(circle at 32% 30%, rgba(255,255,255,0.95), transparent 24%),
+        linear-gradient(135deg, var(--gold-1), var(--gold-2));
+      border: 3px solid rgba(255, 245, 187, 0.95);
+      box-shadow: 0 6px 12px rgba(201, 123, 0, 0.22);
+      color: #8b4f00;
+      font-weight: 900;
+    }
+
+    .message {
+      position: absolute;
+      inset: 18px 18px auto 18px;
+      z-index: 8;
+      padding: 18px 22px;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(6px);
+      box-shadow: 0 16px 34px rgba(23, 50, 77, 0.16);
+      text-align: center;
+    }
+
+    .stage-timer {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      z-index: 7;
+      padding: 12px 18px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.88);
+      box-shadow: 0 10px 22px rgba(23, 50, 77, 0.14);
+      font-size: 1.15rem;
+      font-weight: 900;
+      color: var(--ink);
+      letter-spacing: 0.02em;
+    }
+
+    .message h2 {
+      margin: 0 0 8px;
+      font-size: clamp(1.4rem, 3vw, 2rem);
+    }
+
+    .message p {
+      margin: 0;
+      font-size: clamp(0.95rem, 2vw, 1.1rem);
+      font-weight: 700;
+      line-height: 1.5;
+    }
+
+    .action-btn {
+      margin-top: 16px;
+      border: 0;
+      border-radius: 999px;
+      padding: 14px 22px;
+      font-size: 1rem;
+      font-weight: 900;
+      color: white;
+      background: linear-gradient(135deg, #ff8f2b, #ff5d4d);
+      cursor: pointer;
+      box-shadow: 0 10px 20px rgba(255, 93, 77, 0.22);
+    }
+
+    .action-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    @keyframes flap {
+      from { transform: rotate(-20deg) translateY(-2px); }
+      to { transform: rotate(18deg) translateY(2px); }
+    }
+
+    @media (max-width: 760px) {
+      .stage {
+        height: min(72vh, 640px);
+      }
+
+      .bird {
+        width: 62px;
+        height: 50px;
+      }
+
+      .coin {
+        width: 44px;
+        height: 44px;
+      }
+
+      .pipe {
+        width: 80px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-shell">
+    <header class="title">
+      <h1>Flappy Bird Peso Climb</h1>
+      <p class="subtitle">Click, tap, or press Space to go as far as you can and collect 5-value coins.</p>
+    </header>
+
+    <section class="hud">
+      <div class="pill" id="scoreLabel">Score: 0 (zero)</div>
+      <div class="pill" id="bestLabel">Best: 0</div>
+      <div class="pill" id="timerLabel">Time: 1:00</div>
+      <div class="pill" id="statusLabel">Status: Ready to fly</div>
+    </section>
+
+    <section class="stage" id="stage" aria-label="Flappy Bird Peso Climb game area">
+      <div class="stage-timer" id="stageTimer">1:00</div>
+      <div class="cloud" style="left: 6%; top: 8%;"></div>
+      <div class="cloud" style="left: 70%; top: 13%; transform: scale(0.9);"></div>
+      <div class="cloud" style="left: 58%; top: 34%; transform: scale(0.72);"></div>
+      <div class="ground" aria-hidden="true"></div>
+
+      <div class="message" id="overlay">
+        <h2>Ready?</h2>
+      </div>
+
+      <div class="bird" id="bird" aria-hidden="true">
+        <div class="bird-body"></div>
+        <div class="bird-wing"></div>
+        <div class="bird-eye"></div>
+        <div class="bird-beak"></div>
+        <div class="bird-tail"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const stage = document.getElementById("stage");
+    const birdEl = document.getElementById("bird");
+    const overlay = document.getElementById("overlay");
+    const scoreLabel = document.getElementById("scoreLabel");
+    const bestLabel = document.getElementById("bestLabel");
+    const timerLabel = document.getElementById("timerLabel");
+    const stageTimer = document.getElementById("stageTimer");
+    const statusLabel = document.getElementById("statusLabel");
+
+    const state = {
+      running: false,
+      over: false,
+      endedByTimeout: false,
+      score: 0,
+      coinCount: 0,
+      bestScore: 0,
+      birdX: 150,
+      birdY: 0,
+      velocityY: 0,
+      gravity: 0.28,
+      lift: -6.2,
+      entities: [],
+      spawnTimer: 0,
+      pipeGap: 240,
+      pipeWidth: 92,
+      speed: 2.3,
+      safeFrames: 0,
+      roundDurationMs: 60000,
+      timeLeftMs: 60000,
+      lastFrameTime: 0,
+      audioContext: null,
+      voice: null
+    };
+
+    function resizeBird() {
+      if (!state.running && !state.over) {
+        state.birdY = stage.clientHeight * 0.48;
+        drawBird();
+      }
+    }
+
+    function numberToWords(value) {
+      const ones = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+      const teens = ["ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+      const tens = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+
+      if (value < 10) return ones[value];
+      if (value < 20) return teens[value - 10];
+      if (value < 100) {
+        const tenWord = tens[Math.floor(value / 10)];
+        const oneWord = value % 10 ? `-${ones[value % 10]}` : "";
+        return `${tenWord}${oneWord}`;
+      }
+      if (value < 1000) {
+        const hundredWord = `${ones[Math.floor(value / 100)]} hundred`;
+        const rest = value % 100;
+        return rest ? `${hundredWord} ${numberToWords(rest)}` : hundredWord;
+      }
+      return String(value);
+    }
+
+    function formatTime(ms) {
+      const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = totalSeconds % 60;
+      return `${minutes}:${String(seconds).padStart(2, "0")}`;
+    }
+
+    function updateHud() {
+      scoreLabel.textContent = `Score: ${state.score} (${numberToWords(state.score)})`;
+      bestLabel.textContent = `Best: ${state.bestScore} (${numberToWords(state.bestScore)})`;
+      timerLabel.textContent = `Time: ${formatTime(state.timeLeftMs)}`;
+      stageTimer.textContent = formatTime(state.timeLeftMs);
+      statusLabel.textContent = state.over
+        ? (state.endedByTimeout ? "Status: Time is up" : "Status: Game over")
+        : state.running
+          ? "Status: Flying"
+          : "Status: Ready to fly";
+    }
+
+    function initAudio() {
+      if (!state.audioContext) {
+        const AudioCtor = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtor) {
+          state.audioContext = new AudioCtor();
+        }
+      }
+
+      if (state.audioContext && state.audioContext.state === "suspended") {
+        state.audioContext.resume().catch(() => {});
+      }
+
+      if ("speechSynthesis" in window) {
+        const voices = window.speechSynthesis.getVoices();
+        state.voice = voices.find((voice) => /en/i.test(voice.lang) && /female|zira|aria|samantha|google us english/i.test(voice.name))
+          || voices.find((voice) => /en/i.test(voice.lang))
+          || voices[0]
+          || null;
+      }
+    }
+
+    function playCoinChime() {
+      if (!state.audioContext) {
+        return;
+      }
+
+      const now = state.audioContext.currentTime;
+      const osc = state.audioContext.createOscillator();
+      const gain = state.audioContext.createGain();
+      const lfo = state.audioContext.createOscillator();
+      const lfoGain = state.audioContext.createGain();
+
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(523.25, now);
+
+      lfo.type = "sine";
+      lfo.frequency.setValueAtTime(7, now);
+      lfoGain.gain.setValueAtTime(10, now);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.18, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+      osc.connect(gain);
+      gain.connect(state.audioContext.destination);
+
+      osc.start(now);
+      lfo.start(now);
+      osc.stop(now + 0.3);
+      lfo.stop(now + 0.3);
+    }
+
+    function playFallTone() {
+      if (!state.audioContext) {
+        return;
+      }
+
+      const now = state.audioContext.currentTime;
+      const osc = state.audioContext.createOscillator();
+      const gain = state.audioContext.createGain();
+
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(392, now);
+      osc.frequency.exponentialRampToValueAtTime(185, now + 0.45);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
+
+      osc.connect(gain);
+      gain.connect(state.audioContext.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.5);
+    }
+
+    function playGameOverTune() {
+      if (!state.audioContext) {
+        return;
+      }
+
+      const notes = [523.25, 392.0, 329.63];
+      const start = state.audioContext.currentTime + 0.08;
+
+      notes.forEach((freq, index) => {
+        const osc = state.audioContext.createOscillator();
+        const gain = state.audioContext.createGain();
+        const noteStart = start + index * 0.18;
+        const noteEnd = noteStart + 0.22;
+
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, noteStart);
+
+        gain.gain.setValueAtTime(0.0001, noteStart);
+        gain.gain.exponentialRampToValueAtTime(0.12, noteStart + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, noteEnd);
+
+        osc.connect(gain);
+        gain.connect(state.audioContext.destination);
+        osc.start(noteStart);
+        osc.stop(noteEnd + 0.02);
+      });
+    }
+
+    function speakScore() {
+      if (!("speechSynthesis" in window)) {
+        return;
+      }
+
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(`${state.score}`);
+      if (state.voice) {
+        utterance.voice = state.voice;
+      }
+      utterance.rate = 0.88;
+      utterance.pitch = 1.45;
+      utterance.volume = 1;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function drawBird() {
+      birdEl.style.left = `${state.birdX}px`;
+      birdEl.style.top = `${state.birdY}px`;
+      birdEl.style.transform = `translate(-50%, -50%) rotate(${Math.max(-20, Math.min(28, state.velocityY * 3.2))}deg)`;
+    }
+
+    function clearEntities() {
+      for (const entity of state.entities) {
+        entity.el.remove();
+      }
+      state.entities = [];
+    }
+
+    function createPipeSet() {
+      const minTop = 90;
+      const groundHeight = 54;
+      const playBottom = stage.clientHeight - groundHeight;
+      const maxTop = playBottom - state.pipeGap - 120;
+      const gapTop = minTop + Math.random() * Math.max(40, maxTop - minTop);
+      const gapCenter = gapTop + state.pipeGap / 2;
+
+      const pipe = document.createElement("div");
+      pipe.className = "pipe";
+      pipe.innerHTML = `
+        <div class="pipe-part top" style="height:${gapTop}px;">
+          <div class="pipe-cap"></div>
+        </div>
+        <div class="pipe-part bottom" style="height:${playBottom - gapTop - state.pipeGap}px;">
+          <div class="pipe-cap"></div>
+        </div>
+      `;
+
+      const coin = document.createElement("div");
+      coin.className = "coin";
+
+      const pipeEntity = {
+        type: "pipe",
+        x: stage.clientWidth + 120,
+        gapTop,
+        gapBottom: gapTop + state.pipeGap,
+        width: state.pipeWidth,
+        el: pipe
+      };
+
+      const coinEntity = {
+        type: "coin",
+        x: pipeEntity.x + 34,
+        y: gapCenter,
+        size: 50,
+        wobble: Math.random() * Math.PI * 2,
+        collected: false,
+        el: coin
+      };
+
+      stage.appendChild(pipe);
+      stage.appendChild(coin);
+      state.entities.push(pipeEntity, coinEntity);
+    }
+
+    function collidesWithPipe(entity) {
+      const birdLeft = state.birdX - 24;
+      const birdRight = state.birdX + 24;
+      const birdTop = state.birdY - 18;
+      const birdBottom = state.birdY + 18;
+      const pipeLeft = entity.x - entity.width / 2;
+      const pipeRight = entity.x + entity.width / 2;
+
+      const overlapX = birdRight > pipeLeft && birdLeft < pipeRight;
+      const inSafeGap = birdTop > entity.gapTop && birdBottom < entity.gapBottom;
+      return overlapX && !inSafeGap;
+    }
+
+    function collectsCoin(entity) {
+      const dx = Math.abs(entity.x - state.birdX);
+      const dy = Math.abs(entity.y - state.birdY);
+      return dx < 34 && dy < 30;
+    }
+
+    function buildCoinGallery(count) {
+      if (!count) {
+        return `<div class="summary">No coins this round yet. Try again and collect some.</div>`;
+      }
+
+      const coins = Array.from({ length: count }, () => `<div class="mini-coin">5</div>`).join("");
+      return `
+        <div class="summary">Collected coins: ${count} | Total score: ${count * 5} (${numberToWords(count * 5)})</div>
+        <div class="coin-gallery">${coins}</div>
+      `;
+    }
+
+    function renderStartOverlay() {
+      overlay.classList.remove("hidden");
+      overlay.innerHTML = `
+        <h2>Ready?</h2>
+      `;
+    }
+
+    function renderGameOverOverlay() {
+      overlay.classList.remove("hidden");
+      overlay.innerHTML = `
+        <h2>${state.endedByTimeout ? "Time Is Up" : "Game Over"}</h2>
+        <p>You collected ${state.coinCount} coin${state.coinCount === 1 ? "" : "s"} for a score of ${state.score} (${numberToWords(state.score)}). Count the 5s below.</p>
+        ${buildCoinGallery(state.coinCount)}
+        <button class="action-btn" id="newGameButton" type="button">New Game</button>
+      `;
+    }
+
+    function resetGame() {
+      clearEntities();
+      state.running = false;
+      state.over = false;
+      state.endedByTimeout = false;
+      state.score = 0;
+      state.coinCount = 0;
+      state.velocityY = 0;
+      state.spawnTimer = 0;
+      state.safeFrames = 0;
+      state.timeLeftMs = state.roundDurationMs;
+      state.lastFrameTime = 0;
+      state.birdX = Math.max(120, Math.min(160, stage.clientWidth * 0.2));
+      state.birdY = stage.clientHeight * 0.48;
+      renderStartOverlay();
+      drawBird();
+      updateHud();
+    }
+
+    function startGame() {
+      if (state.running) {
+        flap();
+        return;
+      }
+
+      state.running = true;
+      state.over = false;
+      state.endedByTimeout = false;
+      state.velocityY = state.lift * 0.9;
+      state.safeFrames = 0;
+      state.lastFrameTime = 0;
+      overlay.classList.add("hidden");
+      updateHud();
+    }
+
+    function endGame() {
+      state.running = false;
+      state.over = true;
+      state.bestScore = Math.max(state.bestScore, state.score);
+      initAudio();
+      playFallTone();
+      playGameOverTune();
+      renderGameOverOverlay();
+      updateHud();
+    }
+
+    function flap() {
+      if (state.over) {
+        return;
+      }
+
+      if (!state.running) {
+        startGame();
+        return;
+      }
+
+      state.velocityY = state.lift;
+    }
+
+    function updateEntities() {
+      state.safeFrames += 1;
+      state.spawnTimer += 1;
+      if (state.spawnTimer >= 120) {
+        createPipeSet();
+        state.spawnTimer = 0;
+      }
+
+      for (let i = state.entities.length - 1; i >= 0; i -= 1) {
+        const entity = state.entities[i];
+        entity.x -= state.speed;
+
+        if (entity.type === "pipe") {
+          entity.el.style.left = `${entity.x - entity.width / 2}px`;
+          entity.el.style.top = "0";
+          if (state.safeFrames > 30 && collidesWithPipe(entity)) {
+            endGame();
+            return;
+          }
+        } else {
+          entity.y += Math.sin((performance.now() / 180) + entity.wobble) * 0.35;
+          entity.el.style.left = `${entity.x}px`;
+          entity.el.style.top = `${entity.y}px`;
+
+          if (!entity.collected && collectsCoin(entity)) {
+            entity.collected = true;
+            state.coinCount += 1;
+            state.score += 5;
+            playCoinChime();
+            speakScore();
+            entity.el.remove();
+            state.entities.splice(i, 1);
+            updateHud();
+            continue;
+          }
+        }
+
+        if (entity.x < -140) {
+          entity.el.remove();
+          state.entities.splice(i, 1);
+        }
+      }
+    }
+
+    function tick(timestamp) {
+      if (state.running) {
+        if (!state.lastFrameTime) {
+          state.lastFrameTime = timestamp;
+        }
+        const delta = timestamp - state.lastFrameTime;
+        state.lastFrameTime = timestamp;
+        state.timeLeftMs = Math.max(0, state.timeLeftMs - delta);
+        if (state.timeLeftMs <= 0) {
+          state.timeLeftMs = 0;
+          state.endedByTimeout = true;
+          endGame();
+        }
+      } else {
+        state.lastFrameTime = 0;
+      }
+
+      if (state.running) {
+        state.velocityY += state.gravity;
+        state.birdY += state.velocityY;
+
+        const ceiling = 56;
+        const floor = stage.clientHeight - 86;
+
+        if (state.birdY < ceiling) {
+          state.birdY = ceiling;
+          state.velocityY = 0.8;
+        }
+
+        if (state.birdY > floor) {
+          state.birdY = floor;
+          endGame();
+        }
+
+        updateEntities();
+        drawBird();
+        updateHud();
+      }
+
+      requestAnimationFrame(tick);
+    }
+
+    function primeVoices() {
+      initAudio();
+    }
+
+    stage.addEventListener("pointerdown", (event) => {
+      if (event.target.closest("#newGameButton")) {
+        return;
+      }
+      primeVoices();
+      flap();
+    });
+
+    overlay.addEventListener("click", (event) => {
+      if (event.target.closest("#newGameButton")) {
+        event.stopPropagation();
+        resetGame();
+      }
+    });
+
+    window.addEventListener("keydown", (event) => {
+      if (event.code === "Space" || event.code === "ArrowUp") {
+        event.preventDefault();
+        if (state.over) {
+          return;
+        }
+        primeVoices();
+        flap();
+      }
+    });
+
+    window.addEventListener("resize", resizeBird);
+    resetGame();
+    tick();
+  </script>
+</body>
+</html>
